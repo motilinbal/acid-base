@@ -6,19 +6,21 @@ document.addEventListener('DOMContentLoaded', () => {
         event.preventDefault();
 
         // --- 1. GET INPUT VALUES ---
-        // Retrieve values from the form and convert them to numbers.
-        // Using parseFloat is crucial for numerical comparisons.
         const ph = parseFloat(document.getElementById('ph').value);
         const pco2 = parseFloat(document.getElementById('pco2').value);
         const hco3 = parseFloat(document.getElementById('hco3').value);
+        // Optional values for AG calculation
+        const na = parseFloat(document.getElementById('na').value);
+        const cl = parseFloat(document.getElementById('cl').value);
+        const albumin = parseFloat(document.getElementById('albumin').value);
 
         // --- 2. DEFINE BASELINES ---
         const phBaseline = 7.4;
         const pco2Baseline = 40;
         const hco3Baseline = 24;
+        const normalAGUpper = 12;
 
         // --- 3. INITIALIZE RESULT VARIABLES ---
-        // We will store our findings in these variables.
         let primaryDisorderType = 'Undetermined';
         let primaryDisorderOrigin = 'Undetermined';
         let primaryDiagnosis = 'Undetermined';
@@ -29,21 +31,17 @@ document.addEventListener('DOMContentLoaded', () => {
         } else if (ph > phBaseline) {
             primaryDisorderType = 'Alkalosis';
         } else {
-            // A pH of exactly 7.4 could indicate a fully compensated or mixed disorder.
             primaryDisorderType = 'Normal pH'; 
         }
 
-        // --- 5. DETERMINE METABOLIC vs RESPIRATORY (Corrected Logic) ---
-        // This new logic directly assesses the cause based on standard clinical rules.
+        // --- 5. DETERMINE METABOLIC vs RESPIRATORY ---
         if (primaryDisorderType === 'Acidosis') {
-            // In acidosis, is the pCO2 high (respiratory cause) or is the HCO3 low (metabolic cause)?
             if (pco2 > pco2Baseline) {
                 primaryDisorderOrigin = 'Respiratory';
             } else {
                 primaryDisorderOrigin = 'Metabolic';
             }
         } else if (primaryDisorderType === 'Alkalosis') {
-            // In alkalosis, is the pCO2 low (respiratory cause) or is the HCO3 high (metabolic cause)?
             if (pco2 < pco2Baseline) {
                 primaryDisorderOrigin = 'Respiratory';
             } else {
@@ -57,15 +55,14 @@ document.addEventListener('DOMContentLoaded', () => {
             primaryDiagnosis = 'pH is normal. Analysis requires checking other values for compensation or mixed disorders.';
         }
 
-
         // --- 5.5. ASSESS COMPENSATION FOR ALL DISORDERS ---
         let expectedPco2Display = 'N/A';
         let expectedHco3Display = 'N/A';
         let compensationAnalysis = 'N/A';
 
         if (primaryDisorderOrigin === 'Metabolic') {
+            // ... (Metabolic compensation logic remains unchanged) ...
             if (primaryDisorderType === 'Acidosis') {
-                // Use Winter’s formula: Expected pCO2 = (1.5 x HCO3) + 8 ± 2
                 const expectedPco2Lower = (1.5 * hco3) + 8 - 2;
                 const expectedPco2Upper = (1.5 * hco3) + 8 + 2;
                 expectedPco2Display = `Winter's: ${expectedPco2Lower.toFixed(1)} - ${expectedPco2Upper.toFixed(1)} mmHg`;
@@ -78,13 +75,10 @@ document.addEventListener('DOMContentLoaded', () => {
                     compensationAnalysis = 'Appropriate respiratory compensation.';
                 }
             } else if (primaryDisorderType === 'Alkalosis') {
-                // For metabolic alkalosis, PCO2 should rise ~0.7 for every 1 rise in HCO3.
-                // The user-provided rule is a 2/3 rise.
                 const deltaHco3 = hco3 - hco3Baseline;
                 const predictedPco2 = pco2Baseline + (2/3 * deltaHco3);
                 expectedPco2Display = `~${predictedPco2.toFixed(1)} mmHg`;
 
-                // A tolerance is clinically appropriate. We'll use a range of +/- 3 mmHg.
                 if (pco2 > predictedPco2 + 3) {
                     compensationAnalysis = 'Concomitant Respiratory Acidosis';
                 } else if (pco2 < predictedPco2 - 3) {
@@ -94,13 +88,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             }
         } else if (primaryDisorderOrigin === 'Respiratory') {
+            // ... (Respiratory compensation logic remains unchanged) ...
             const deltaPco2 = pco2 - pco2Baseline;
-
             if (primaryDisorderType === 'Acidosis') {
-                // Acute: +1 HCO3 for every 10 pCO2 rise
                 const expectedHco3Acute = hco3Baseline + (deltaPco2 / 10) * 1;
-                // Chronic: +3 HCO3 for every 10 pCO2 rise
-                const expectedHco3Chronic = hco3Baseline + (deltaPco2 / 10) * 3; // Rule says 3, common clinical practice uses 3.5
+                const expectedHco3Chronic = hco3Baseline + (deltaPco2 / 10) * 3;
                 expectedHco3Display = `Acute: ~${expectedHco3Acute.toFixed(1)}, Chronic: ~${expectedHco3Chronic.toFixed(1)} mEq/L`;
 
                 if (hco3 > expectedHco3Chronic) {
@@ -110,11 +102,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 } else {
                     compensationAnalysis = 'Compensation is within the expected acute-to-chronic range.';
                 }
-            } else if (primaryDisorderType === 'Alkalosis') { // Alkalosis
-                // Acute: -2 HCO3 for every 10 pCO2 fall
-                const expectedHco3Acute = hco3Baseline + (deltaPco2 / 10) * 2; // deltaPco2 is negative
-                // Chronic: -4 HCO3 for every 10 pCO2 fall
-                const expectedHco3Chronic = hco3Baseline + (deltaPco2 / 10) * 4; // deltaPco2 is negative
+            } else if (primaryDisorderType === 'Alkalosis') {
+                const expectedHco3Acute = hco3Baseline + (deltaPco2 / 10) * 2;
+                const expectedHco3Chronic = hco3Baseline + (deltaPco2 / 10) * 4;
                 expectedHco3Display = `Acute: ~${expectedHco3Acute.toFixed(1)}, Chronic: ~${expectedHco3Chronic.toFixed(1)} mEq/L`;
 
                 if (hco3 > expectedHco3Acute) {
@@ -127,18 +117,59 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         }
 
+        // --- NEW: 5.6. ANION GAP ANALYSIS (for Metabolic Acidosis) ---
+        let anionGapDisplay = 'N/A';
+        let correctedAnionGapDisplay = 'N/A';
+        let anionGapAnalysis = 'N/A (Not a Metabolic Acidosis)';
+        let goldmarkMnemonic = '';
+
+        if (primaryDisorderOrigin === 'Metabolic' && primaryDisorderType === 'Acidosis') {
+            // Check if Na and Cl values were provided
+            if (!isNaN(na) && !isNaN(cl)) {
+                const anionGap = na - (hco3 + cl);
+                anionGapDisplay = `${anionGap.toFixed(1)} mEq/L`;
+
+                let finalAG = anionGap; // Use the calculated AG by default
+
+                // If albumin is provided, calculate the corrected AG
+                if (!isNaN(albumin)) {
+                    const correctedAG = anionGap + 2.5 * (4 - albumin);
+                    correctedAnionGapDisplay = `${correctedAG.toFixed(1)} mEq/L (Corrected for Albumin)`;
+                    finalAG = correctedAG; // Use the corrected AG for the final check
+                }
+
+                if (finalAG > normalAGUpper) {
+                    anionGapAnalysis = 'High Anion Gap Metabolic Acidosis (HAGMA) detected.';
+                    goldmarkMnemonic = `Potential HAGMA Etiologies (GOLDMARK):\n- G: Glycols (ethylene, propylene)\n- O: Oxoproline (from chronic acetaminophen use)\n- L: L-Lactate\n- D: D-Lactate (short bowel syndrome)\n- M: Methanol\n- A: Aspirin\n- R: Renal Failure\n- K: Ketoacidosis`;
+                } else {
+                    anionGapAnalysis = 'Normal Anion Gap Metabolic Acidosis.';
+                }
+            } else {
+                anionGapAnalysis = 'Na and/or Cl not provided for AG calculation.';
+            }
+        }
+
         // --- 6. LOGGING FOR VERIFICATION ---
-        // Print all calculated variables to the console as requested.
-        console.clear(); // Clear previous logs for cleaner testing
+        console.clear();
         console.log("--- Acid-Base Analysis ---");
         console.log(`Input pH: ${ph}, pCO₂: ${pco2}, HCO₃⁻: ${hco3}`);
         console.log("--------------------------");
         console.log(`Primary Diagnosis: ${primaryDiagnosis}`);
+        
         console.log("--- Compensation Analysis ---");
         console.log(`Expected pCO₂: ${expectedPco2Display}`);
         console.log(`Expected HCO₃⁻: ${expectedHco3Display}`);
         console.log(`Result: ${compensationAnalysis}`);
+        
+        console.log("--- Anion Gap Analysis ---");
+        console.log(`Anion Gap: ${anionGapDisplay}`);
+        console.log(`Corrected AG: ${correctedAnionGapDisplay}`);
+        console.log(`Interpretation: ${anionGapAnalysis}`);
+        if (goldmarkMnemonic) {
+            console.log("--------------------------");
+            console.log(goldmarkMnemonic);
+        }
+        
         console.log("--- End of Analysis ---");
     });
 });
-
