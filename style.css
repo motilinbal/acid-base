@@ -87,6 +87,50 @@ button[type="submit"]:hover {
     background-color: #0056b3;
 }
 
+/* --- NEW STYLES FOR RESULTS --- */
 #results {
-    margin-top: 2rem;
+    margin-top: 2.5rem;
+}
+
+.result-card {
+    background-color: var(--secondary-bg);
+    border-radius: 8px;
+    padding: 1rem 1.25rem;
+    margin-bottom: 1rem;
+    border: 1px solid var(--border-color);
+}
+
+.result-card h2 {
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: var(--accent-color);
+    margin-top: 0;
+    margin-bottom: 1rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.result-item {
+    display: flex;
+    justify-content: space-between;
+    padding: 0.4rem 0;
+    font-size: 0.95rem;
+}
+
+.result-item .label {
+    color: var(--label-color);
+    padding-right: 1rem;
+}
+
+.result-item .value {
+    color: var(--text-color);
+    text-align: right;
+    font-weight: 500;
+}
+
+.result-item.full-width .value {
+    white-space: pre-wrap; /* Allows line breaks in mnemonics */
+    text-align: left;
+    margin-top: 0.5rem;
+    line-height: 1.5;
 }

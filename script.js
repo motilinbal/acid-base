@@ -1,5 +1,6 @@
 document.addEventListener('DOMContentLoaded', () => {
     const form = document.getElementById('calculator-form');
+    const resultsContainer = document.getElementById('results');
 
     form.addEventListener('submit', (event) => {
         event.preventDefault();
@@ -19,55 +20,33 @@ document.addEventListener('DOMContentLoaded', () => {
             ethanol = 0;
         }
 
-        // --- 2. DEFINE BASELINES AND NORMAL RANGES ---
+        // --- 2. DEFINE BASELINES ---
         const phBaseline = 7.4;
         const pco2Baseline = 40;
         const hco3Baseline = 24;
         const normalAGUpper = 12;
 
-        const normalPhRange = { lower: 7.35, upper: 7.45 };
-        const normalPco2Range = { lower: 35, upper: 45 };
-        const normalHco3Range = { lower: 22, upper: 26 };
-
-        // --- 3. INITIALIZE RESULT VARIABLES ---
-        let primaryDisorderType = 'Undetermined';
-        let primaryDisorderOrigin = 'Undetermined';
-        let primaryDiagnosis = 'Undetermined';
-
-        // --- 4. REVISED LOGIC: CHECK FOR NORMALCY FIRST ---
-        const isPhNormal = ph >= normalPhRange.lower && ph <= normalPhRange.upper;
-        const isPco2Normal = pco2 >= normalPco2Range.lower && pco2 <= normalPco2Range.upper;
-        const isHco3Normal = hco3 >= normalHco3Range.lower && hco3 <= normalHco3Range.upper;
-
-        if (isPhNormal && isPco2Normal && isHco3Normal) {
-            primaryDiagnosis = 'Normal Acid-Base Status';
-            primaryDisorderType = 'Normal';
-        } else {
-            // Determine primary disorder if not normal
-            if (ph < phBaseline) {
-                primaryDisorderType = 'Acidosis';
-                if (pco2 > pco2Baseline) {
-                    primaryDisorderOrigin = 'Respiratory';
-                } else {
-                    primaryDisorderOrigin = 'Metabolic';
-                }
-            } else if (ph > phBaseline) {
-                primaryDisorderType = 'Alkalosis';
-                if (pco2 < pco2Baseline) {
-                    primaryDisorderOrigin = 'Respiratory';
-                } else {
-                    primaryDisorderOrigin = 'Metabolic';
-                }
-            }
-            primaryDiagnosis = `Primary ${primaryDisorderOrigin} ${primaryDisorderType}`;
+        // --- 3. PRELIMINARY ANALYSIS ---
+        let preliminaryDisorderType = 'Normal';
+        let preliminaryDisorderOrigin = 'N/A';
+        if (ph < phBaseline) {
+            preliminaryDisorderType = 'Acidosis';
+            preliminaryDisorderOrigin = (pco2 > pco2Baseline) ? 'Respiratory' : 'Metabolic';
+        } else if (ph > phBaseline) {
+            preliminaryDisorderType = 'Alkalosis';
+            preliminaryDisorderOrigin = (pco2 < pco2Baseline) ? 'Respiratory' : 'Metabolic';
         }
 
-        // --- 5. ANION GAP ANALYSIS ---
+        // --- 4. ANION & DELTA GAP CALCULATIONS ---
         let anionGapDisplay = 'N/A';
         let correctedAnionGapDisplay = 'N/A';
         let anionGapAnalysis = 'N/A';
         let goldmarkMnemonic = '';
         let finalAG = NaN;
+        let isHagmaPresent = false;
+        
+        let hco3BeforeDisplay = 'N/A';
+        let deltaGapAnalysis = '';
 
         if (!isNaN(na) && !isNaN(cl)) {
             const anionGap = na - (hco3 + cl);
@@ -81,21 +60,35 @@ document.addEventListener('DOMContentLoaded', () => {
             }
 
             if (finalAG > normalAGUpper) {
+                isHagmaPresent = true;
                 anionGapAnalysis = 'High Anion Gap Metabolic Acidosis (HAGMA) detected.';
-                // If the main panel is normal, this is a contextual finding, not a primary diagnosis override.
-                if (primaryDisorderType === 'Normal') {
-                    anionGapAnalysis = 'Anion gap is elevated.';
-                } else if (primaryDisorderOrigin !== 'Metabolic' || primaryDisorderType !== 'Acidosis') {
-                    primaryDiagnosis += ' with an underlying High Anion Gap Metabolic Acidosis.';
+                goldmarkMnemonic = `G: Glycols\nO: Oxoproline\nL: L-Lactate\nD: D-Lactate\nM: Methanol\nA: Aspirin\nR: Renal Failure\nK: Ketoacidosis`;
+                
+                // Delta Gap Calculation for pre-existing disorders
+                const hco3Before = hco3 + (finalAG - 12);
+                hco3BeforeDisplay = `~${hco3Before.toFixed(1)} mEq/L`;
+                if (hco3Before < 22) {
+                    deltaGapAnalysis = 'Suggests an underlying non-anion gap metabolic acidosis.';
+                } else if (hco3Before > 26) {
+                    deltaGapAnalysis = 'Suggests an underlying metabolic alkalosis.';
+                } else {
+                    deltaGapAnalysis = 'No evidence of a pre-existing metabolic disorder.';
                 }
-
-                goldmarkMnemonic = `Potential HAGMA Etiologies (GOLDMARK):\n- G: Glycols\n- O: Oxoproline\n- L: L-Lactate\n- D: D-Lactate\n- M: Methanol\n- A: Aspirin\n- R: Renal Failure\n- K: Ketoacidosis`;
-
             } else {
                 anionGapAnalysis = 'Anion gap is normal.';
             }
         } else {
             anionGapAnalysis = 'Na and/or Cl not provided.';
+        }
+        
+        // --- 5. FINAL DIAGNOSIS SYNTHESIS ---
+        let primaryDiagnosis = 'Undetermined';
+        if (isHagmaPresent && preliminaryDisorderOrigin === 'Metabolic' && preliminaryDisorderType === 'Acidosis') {
+            primaryDiagnosis = 'High Anion Gap Metabolic Acidosis';
+        } else if (preliminaryDisorderType !== 'Normal') {
+            primaryDiagnosis = `${preliminaryDisorderOrigin} ${preliminaryDisorderType}`;
+        } else {
+            primaryDiagnosis = 'Normal Acid-Base Status';
         }
 
         // --- 5.5. ASSESS COMPENSATION ---
@@ -103,55 +96,40 @@ document.addEventListener('DOMContentLoaded', () => {
         let expectedHco3Display = 'N/A';
         let compensationAnalysis = 'N/A';
 
-        if (primaryDisorderType !== 'Normal') {
-             if (primaryDisorderOrigin === 'Metabolic') {
-                if (primaryDisorderType === 'Acidosis') {
+        // Compensation rules should always run for a non-normal primary disorder.
+        if (preliminaryDisorderType !== 'Normal') {
+             if (preliminaryDisorderOrigin === 'Metabolic') {
+                if (preliminaryDisorderType === 'Acidosis' && !isHagmaPresent) { // Regular NAGMA
                     const expectedPco2Lower = (1.5 * hco3) + 8 - 2;
                     const expectedPco2Upper = (1.5 * hco3) + 8 + 2;
                     expectedPco2Display = `Winter's: ${expectedPco2Lower.toFixed(1)} - ${expectedPco2Upper.toFixed(1)} mmHg`;
-                    if (pco2 > expectedPco2Upper) {
-                        compensationAnalysis = 'Concomitant Respiratory Acidosis';
-                    } else if (pco2 < expectedPco2Lower) {
-                        compensationAnalysis = 'Concomitant Respiratory Alkalosis';
-                    } else {
-                        compensationAnalysis = 'Appropriate respiratory compensation.';
-                    }
-                } else if (primaryDisorderType === 'Alkalosis') {
+                    if (pco2 > expectedPco2Upper) compensationAnalysis = 'Concomitant Respiratory Acidosis';
+                    else if (pco2 < expectedPco2Lower) compensationAnalysis = 'Concomitant Respiratory Alkalosis';
+                    else compensationAnalysis = 'Appropriate respiratory compensation.';
+                } else if (preliminaryDisorderType === 'Alkalosis') {
                     const deltaHco3 = hco3 - hco3Baseline;
                     const predictedPco2 = pco2Baseline + (2/3 * deltaHco3);
                     expectedPco2Display = `~${predictedPco2.toFixed(1)} mmHg`;
-                    if (pco2 > predictedPco2 + 3) {
-                        compensationAnalysis = 'Concomitant Respiratory Acidosis';
-                    } else if (pco2 < predictedPco2 - 3) {
-                        compensationAnalysis = 'Concomitant Respiratory Alkalosis';
-                    } else {
-                        compensationAnalysis = 'Appropriate respiratory compensation.';
-                    }
+                    if (pco2 > predictedPco2 + 3) compensationAnalysis = 'Concomitant Respiratory Acidosis';
+                    else if (pco2 < predictedPco2 - 3) compensationAnalysis = 'Concomitant Respiratory Alkalosis';
+                    else compensationAnalysis = 'Appropriate respiratory compensation.';
                 }
-            } else if (primaryDisorderOrigin === 'Respiratory') {
+            } else if (preliminaryDisorderOrigin === 'Respiratory') {
                 const deltaPco2 = pco2 - pco2Baseline;
-                if (primaryDisorderType === 'Acidosis') {
+                if (preliminaryDisorderType === 'Acidosis') {
                     const expectedHco3Acute = hco3Baseline + (deltaPco2 / 10) * 1;
                     const expectedHco3Chronic = hco3Baseline + (deltaPco2 / 10) * 3;
                     expectedHco3Display = `Acute: ~${expectedHco3Acute.toFixed(1)}, Chronic: ~${expectedHco3Chronic.toFixed(1)} mEq/L`;
-                    if (hco3 > expectedHco3Chronic) {
-                        compensationAnalysis = 'Concomitant Metabolic Alkalosis';
-                    } else if (hco3 < expectedHco3Acute) {
-                        compensationAnalysis = 'Concomitant Metabolic Acidosis';
-                    } else {
-                        compensationAnalysis = 'Compensation is within the expected acute-to-chronic range.';
-                    }
-                } else if (primaryDisorderType === 'Alkalosis') {
+                    if (hco3 > expectedHco3Chronic) compensationAnalysis = 'Concomitant Metabolic Alkalosis';
+                    else if (hco3 < expectedHco3Acute) compensationAnalysis = 'Concomitant Metabolic Acidosis';
+                    else compensationAnalysis = 'Compensation is within the expected acute-to-chronic range.';
+                } else if (preliminaryDisorderType === 'Alkalosis') {
                     const expectedHco3Acute = hco3Baseline + (deltaPco2 / 10) * 2;
                     const expectedHco3Chronic = hco3Baseline + (deltaPco2 / 10) * 4;
                     expectedHco3Display = `Acute: ~${expectedHco3Acute.toFixed(1)}, Chronic: ~${expectedHco3Chronic.toFixed(1)} mEq/L`;
-                    if (hco3 > expectedHco3Acute) {
-                        compensationAnalysis = 'Concomitant Metabolic Alkalosis';
-                    } else if (hco3 < expectedHco3Chronic) {
-                        compensationAnalysis = 'Concomitant Metabolic Acidosis';
-                    } else {
-                        compensationAnalysis = 'Compensation is within the expected acute-to-chronic range.';
-                    }
+                    if (hco3 > expectedHco3Acute) compensationAnalysis = 'Concomitant Metabolic Alkalosis';
+                    else if (hco3 < expectedHco3Chronic) compensationAnalysis = 'Concomitant Metabolic Acidosis';
+                    else compensationAnalysis = 'Compensation is within the expected acute-to-chronic range.';
                 }
             }
         }
@@ -160,7 +138,7 @@ document.addEventListener('DOMContentLoaded', () => {
         let calculatedOsmolalityDisplay = 'N/A';
         let osmolarGapNote = '';
 
-        if (finalAG > normalAGUpper) {
+        if (isHagmaPresent) {
             if (!isNaN(na) && !isNaN(bun) && !isNaN(glucose)) {
                 const calculatedOsmolality = (2 * na) + (bun / 2.8) + (glucose / 18) + (ethanol / 3.7);
                 calculatedOsmolalityDisplay = `${calculatedOsmolality.toFixed(1)} mOsm/kg`;
@@ -170,57 +148,71 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         }
 
-        // --- 5.8 DELTA GAP ANALYSIS (for HAGMA) ---
-        let hco3BeforeDisplay = 'N/A';
-        let deltaGapAnalysis = '';
+        // --- 6. RENDER RESULTS TO UI ---
+        renderResults();
 
-        if (finalAG > normalAGUpper) {
-            const hco3Before = hco3 + (finalAG - 12);
-            hco3BeforeDisplay = `~${hco3Before.toFixed(1)} mEq/L`;
+        function renderResults() {
+            resultsContainer.innerHTML = ''; // Clear previous results
 
-            if (hco3Before < 22) {
-                deltaGapAnalysis = 'Suggests a concomitant non-anion gap metabolic acidosis.';
-            } else if (hco3Before > 26) {
-                deltaGapAnalysis = 'Suggests a concomitant metabolic alkalosis.';
-            } else {
-                deltaGapAnalysis = 'No evidence of an additional metabolic disorder by delta gap.';
+            let html = '';
+
+            // Card 1: Primary Disorder
+            html += createCard('Primary Disorder', [
+                { value: primaryDiagnosis, fullWidth: true }
+            ]);
+
+            // Card 2: Compensation Analysis
+            const compensationItems = [];
+            if (expectedPco2Display !== 'N/A') compensationItems.push({ label: 'Expected pCO₂', value: expectedPco2Display });
+            if (expectedHco3Display !== 'N/A') compensationItems.push({ label: 'Expected HCO₃⁻', value: expectedHco3Display });
+            if (compensationAnalysis !== 'N/A') compensationItems.push({ label: 'Interpretation', value: compensationAnalysis });
+            if (compensationItems.length > 0) {
+                html += createCard('Compensation Analysis', compensationItems);
             }
+
+            // Card 3: Anion Gap
+            const agItems = [];
+            if (anionGapDisplay !== 'N/A') agItems.push({ label: 'Anion Gap', value: anionGapDisplay });
+            if (correctedAnionGapDisplay !== 'N/A') agItems.push({ label: 'Corrected AG', value: correctedAnionGapDisplay });
+            if (anionGapAnalysis !== 'N/A' && !anionGapAnalysis.includes('not provided')) {
+                agItems.push({ label: 'Interpretation', value: anionGapAnalysis });
+            }
+            if (goldmarkMnemonic) agItems.push({ label: 'GOLDMARK', value: goldmarkMnemonic, fullWidth: true });
+            if (agItems.length > 0) {
+                 html += createCard('Anion Gap Analysis', agItems);
+            }
+            
+            // Card 4: Delta Gap
+            const deltaItems = [];
+            if (hco3BeforeDisplay !== 'N/A') deltaItems.push({ label: '"Bicarbonate Before"', value: hco3BeforeDisplay });
+            if (deltaGapAnalysis) deltaItems.push({ label: 'Interpretation', value: deltaGapAnalysis });
+            if (deltaItems.length > 0) {
+                html += createCard('Delta Gap Analysis', deltaItems);
+            }
+
+            // Card 5: Osmolar Gap
+            const osmolItems = [];
+            if (calculatedOsmolalityDisplay !== 'N/A' && !calculatedOsmolalityDisplay.includes('not provided')) {
+                 osmolItems.push({ label: 'Calculated Osmolality', value: calculatedOsmolalityDisplay });
+            }
+            if (osmolarGapNote) osmolItems.push({ label: 'Note', value: osmolarGapNote });
+             if (osmolItems.length > 0) {
+                html += createCard('Osmolar Gap Analysis', osmolItems);
+            }
+
+            resultsContainer.innerHTML = html;
         }
 
-        // --- 6. LOGGING FOR VERIFICATION ---
-        console.clear();
-        console.log("--- Acid-Base Analysis ---");
-        console.log(`Input pH: ${ph}, pCO₂: ${pco2}, HCO₃⁻: ${hco3}`);
-        console.log("--------------------------");
-        console.log(`Primary Diagnosis: ${primaryDiagnosis}`);
-        
-        console.log("--- Compensation Analysis ---");
-        console.log(`Expected pCO₂: ${expectedPco2Display}`);
-        console.log(`Expected HCO₃⁻: ${expectedHco3Display}`);
-        console.log(`Result: ${compensationAnalysis}`);
-        
-        console.log("--- Anion Gap Analysis ---");
-        console.log(`Anion Gap: ${anionGapDisplay}`);
-        console.log(`Corrected AG: ${correctedAnionGapDisplay}`);
-        console.log(`Interpretation: ${anionGapAnalysis}`);
-        if (goldmarkMnemonic) {
-            console.log("--------------------------");
-            console.log(goldmarkMnemonic);
-        }
+        function createCard(title, items) {
+            let itemsHtml = items.map(item => {
+                if (item.fullWidth) {
+                    return `<div class="result-item full-width"><span class="value">${item.value.replace(/\n/g, '<br>')}</span></div>`;
+                }
+                return `<div class="result-item"><span class="label">${item.label}</span><span class="value">${item.value}</span></div>`;
+            }).join('');
 
-        console.log("--- Osmolar Gap Analysis ---");
-        console.log(`Calculated Osmolality: ${calculatedOsmolalityDisplay}`);
-        if (osmolarGapNote) {
-            console.log(`Note: ${osmolarGapNote}`);
+            return `<div class="result-card"><h2>${title}</h2>${itemsHtml}</div>`;
         }
-
-        console.log("--- Delta Gap Analysis ---");
-        console.log(`"Bicarbonate Before": ${hco3BeforeDisplay}`);
-        if (deltaGapAnalysis) {
-            console.log(`Interpretation: ${deltaGapAnalysis}`);
-        }
-        
-        console.log("--- End of Analysis ---");
     });
 });
 
