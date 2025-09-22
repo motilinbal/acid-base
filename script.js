@@ -86,7 +86,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (isHagmaPresent && preliminaryDisorderOrigin === 'Metabolic' && preliminaryDisorderType === 'Acidosis') {
             primaryDiagnosis = 'High Anion Gap Metabolic Acidosis';
         } else if (preliminaryDisorderType !== 'Normal') {
-            primaryDiagnosis = `${preliminaryDisorderOrigin} ${preliminaryDisorderType}`;
+            primaryDiagnosis = `Primary ${preliminaryDisorderOrigin} ${preliminaryDisorderType}`;
         } else {
             primaryDiagnosis = 'Normal Acid-Base Status';
         }
@@ -99,7 +99,7 @@ document.addEventListener('DOMContentLoaded', () => {
         // Compensation rules should always run for a non-normal primary disorder.
         if (preliminaryDisorderType !== 'Normal') {
              if (preliminaryDisorderOrigin === 'Metabolic') {
-                if (preliminaryDisorderType === 'Acidosis' && !isHagmaPresent) { // Regular NAGMA
+                if (preliminaryDisorderType === 'Acidosis') { // ** FIX IS HERE ** Removed !isHagmaPresent
                     const expectedPco2Lower = (1.5 * hco3) + 8 - 2;
                     const expectedPco2Upper = (1.5 * hco3) + 8 + 2;
                     expectedPco2Display = `Winter's: ${expectedPco2Lower.toFixed(1)} - ${expectedPco2Upper.toFixed(1)} mmHg`;
