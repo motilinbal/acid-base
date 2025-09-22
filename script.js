@@ -9,10 +9,17 @@ document.addEventListener('DOMContentLoaded', () => {
         const ph = parseFloat(document.getElementById('ph').value);
         const pco2 = parseFloat(document.getElementById('pco2').value);
         const hco3 = parseFloat(document.getElementById('hco3').value);
-        // Optional values for AG calculation
         const na = parseFloat(document.getElementById('na').value);
         const cl = parseFloat(document.getElementById('cl').value);
         const albumin = parseFloat(document.getElementById('albumin').value);
+        const bun = parseFloat(document.getElementById('bun').value);
+        const glucose = parseFloat(document.getElementById('glucose').value);
+        let ethanol = parseFloat(document.getElementById('ethanol').value);
+        
+        // Default ethanol to 0 if not provided
+        if (isNaN(ethanol)) {
+            ethanol = 0;
+        }
 
         // --- 2. DEFINE BASELINES ---
         const phBaseline = 7.4;
@@ -66,7 +73,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 const expectedPco2Lower = (1.5 * hco3) + 8 - 2;
                 const expectedPco2Upper = (1.5 * hco3) + 8 + 2;
                 expectedPco2Display = `Winter's: ${expectedPco2Lower.toFixed(1)} - ${expectedPco2Upper.toFixed(1)} mmHg`;
-
                 if (pco2 > expectedPco2Upper) {
                     compensationAnalysis = 'Concomitant Respiratory Acidosis';
                 } else if (pco2 < expectedPco2Lower) {
@@ -78,7 +84,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 const deltaHco3 = hco3 - hco3Baseline;
                 const predictedPco2 = pco2Baseline + (2/3 * deltaHco3);
                 expectedPco2Display = `~${predictedPco2.toFixed(1)} mmHg`;
-
                 if (pco2 > predictedPco2 + 3) {
                     compensationAnalysis = 'Concomitant Respiratory Acidosis';
                 } else if (pco2 < predictedPco2 - 3) {
@@ -94,7 +99,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 const expectedHco3Acute = hco3Baseline + (deltaPco2 / 10) * 1;
                 const expectedHco3Chronic = hco3Baseline + (deltaPco2 / 10) * 3;
                 expectedHco3Display = `Acute: ~${expectedHco3Acute.toFixed(1)}, Chronic: ~${expectedHco3Chronic.toFixed(1)} mEq/L`;
-
                 if (hco3 > expectedHco3Chronic) {
                     compensationAnalysis = 'Concomitant Metabolic Alkalosis';
                 } else if (hco3 < expectedHco3Acute) {
@@ -106,7 +110,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 const expectedHco3Acute = hco3Baseline + (deltaPco2 / 10) * 2;
                 const expectedHco3Chronic = hco3Baseline + (deltaPco2 / 10) * 4;
                 expectedHco3Display = `Acute: ~${expectedHco3Acute.toFixed(1)}, Chronic: ~${expectedHco3Chronic.toFixed(1)} mEq/L`;
-
                 if (hco3 > expectedHco3Acute) {
                     compensationAnalysis = 'Concomitant Metabolic Alkalosis';
                 } else if (hco3 < expectedHco3Chronic) {
@@ -117,25 +120,23 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         }
 
-        // --- NEW: 5.6. ANION GAP ANALYSIS (for Metabolic Acidosis) ---
+        // --- 5.6. ANION GAP ANALYSIS (for Metabolic Acidosis) ---
         let anionGapDisplay = 'N/A';
         let correctedAnionGapDisplay = 'N/A';
         let anionGapAnalysis = 'N/A (Not a Metabolic Acidosis)';
         let goldmarkMnemonic = '';
+        let finalAG = NaN; // Will hold the definitive AG value
 
         if (primaryDisorderOrigin === 'Metabolic' && primaryDisorderType === 'Acidosis') {
-            // Check if Na and Cl values were provided
             if (!isNaN(na) && !isNaN(cl)) {
                 const anionGap = na - (hco3 + cl);
                 anionGapDisplay = `${anionGap.toFixed(1)} mEq/L`;
+                finalAG = anionGap;
 
-                let finalAG = anionGap; // Use the calculated AG by default
-
-                // If albumin is provided, calculate the corrected AG
                 if (!isNaN(albumin)) {
                     const correctedAG = anionGap + 2.5 * (4 - albumin);
                     correctedAnionGapDisplay = `${correctedAG.toFixed(1)} mEq/L (Corrected for Albumin)`;
-                    finalAG = correctedAG; // Use the corrected AG for the final check
+                    finalAG = correctedAG;
                 }
 
                 if (finalAG > normalAGUpper) {
@@ -146,6 +147,22 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             } else {
                 anionGapAnalysis = 'Na and/or Cl not provided for AG calculation.';
+            }
+        }
+        
+        // --- NEW: 5.7 OSMOLAR GAP ANALYSIS (for HAGMA) ---
+        let calculatedOsmolalityDisplay = 'N/A';
+        let osmolarGapNote = '';
+
+        // Trigger this check if HAGMA is confirmed.
+        if (finalAG > normalAGUpper) {
+            if (!isNaN(na) && !isNaN(bun) && !isNaN(glucose)) {
+                // Formula: Calculated osmolality = (2x Na) + BUN/2.8 + Glucose/18 + Ethanol/3.7
+                const calculatedOsmolality = (2 * na) + (bun / 2.8) + (glucose / 18) + (ethanol / 3.7);
+                calculatedOsmolalityDisplay = `${calculatedOsmolality.toFixed(1)} mOsm/kg`;
+                osmolarGapNote = `Compare to measured osmolality. A gap > 10 suggests potential toxic alcohols, ketoacidosis, or lactic acidosis. A normal gap does not rule out ingestion.`;
+            } else {
+                calculatedOsmolalityDisplay = 'Na, BUN, or Glucose not provided.';
             }
         }
 
@@ -169,7 +186,14 @@ document.addEventListener('DOMContentLoaded', () => {
             console.log("--------------------------");
             console.log(goldmarkMnemonic);
         }
+
+        console.log("--- Osmolar Gap Analysis ---");
+        console.log(`Calculated Osmolality: ${calculatedOsmolalityDisplay}`);
+        if (osmolarGapNote) {
+            console.log(`Note: ${osmolarGapNote}`);
+        }
         
         console.log("--- End of Analysis ---");
     });
 });
+
