@@ -34,7 +34,6 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         // --- 5. DETERMINE METABOLIC vs RESPIRATORY (Corrected Logic) ---
-        // The previous logic (all values moving in same direction) was not robust.
         // This new logic directly assesses the cause based on standard clinical rules.
         if (primaryDisorderType === 'Acidosis') {
             // In acidosis, is the pCO2 high (respiratory cause) or is the HCO3 low (metabolic cause)?
@@ -59,9 +58,10 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
 
-        // --- 5.5. ASSESS COMPENSATION FOR METABOLIC DISORDERS ---
+        // --- 5.5. ASSESS COMPENSATION FOR ALL DISORDERS ---
         let expectedPco2Display = 'N/A';
-        let compensationAnalysis = 'N/A (Primary disorder is not metabolic)';
+        let expectedHco3Display = 'N/A';
+        let compensationAnalysis = 'N/A';
 
         if (primaryDisorderOrigin === 'Metabolic') {
             if (primaryDisorderType === 'Acidosis') {
@@ -93,6 +93,38 @@ document.addEventListener('DOMContentLoaded', () => {
                     compensationAnalysis = 'Appropriate respiratory compensation.';
                 }
             }
+        } else if (primaryDisorderOrigin === 'Respiratory') {
+            const deltaPco2 = pco2 - pco2Baseline;
+
+            if (primaryDisorderType === 'Acidosis') {
+                // Acute: +1 HCO3 for every 10 pCO2 rise
+                const expectedHco3Acute = hco3Baseline + (deltaPco2 / 10) * 1;
+                // Chronic: +3 HCO3 for every 10 pCO2 rise
+                const expectedHco3Chronic = hco3Baseline + (deltaPco2 / 10) * 3; // Rule says 3, common clinical practice uses 3.5
+                expectedHco3Display = `Acute: ~${expectedHco3Acute.toFixed(1)}, Chronic: ~${expectedHco3Chronic.toFixed(1)} mEq/L`;
+
+                if (hco3 > expectedHco3Chronic) {
+                    compensationAnalysis = 'Concomitant Metabolic Alkalosis';
+                } else if (hco3 < expectedHco3Acute) {
+                    compensationAnalysis = 'Concomitant Metabolic Acidosis';
+                } else {
+                    compensationAnalysis = 'Compensation is within the expected acute-to-chronic range.';
+                }
+            } else if (primaryDisorderType === 'Alkalosis') { // Alkalosis
+                // Acute: -2 HCO3 for every 10 pCO2 fall
+                const expectedHco3Acute = hco3Baseline + (deltaPco2 / 10) * 2; // deltaPco2 is negative
+                // Chronic: -4 HCO3 for every 10 pCO2 fall
+                const expectedHco3Chronic = hco3Baseline + (deltaPco2 / 10) * 4; // deltaPco2 is negative
+                expectedHco3Display = `Acute: ~${expectedHco3Acute.toFixed(1)}, Chronic: ~${expectedHco3Chronic.toFixed(1)} mEq/L`;
+
+                if (hco3 > expectedHco3Acute) {
+                    compensationAnalysis = 'Concomitant Metabolic Alkalosis';
+                } else if (hco3 < expectedHco3Chronic) {
+                    compensationAnalysis = 'Concomitant Metabolic Acidosis';
+                } else {
+                    compensationAnalysis = 'Compensation is within the expected acute-to-chronic range.';
+                }
+            }
         }
 
         // --- 6. LOGGING FOR VERIFICATION ---
@@ -104,6 +136,7 @@ document.addEventListener('DOMContentLoaded', () => {
         console.log(`Primary Diagnosis: ${primaryDiagnosis}`);
         console.log("--- Compensation Analysis ---");
         console.log(`Expected pCO₂: ${expectedPco2Display}`);
+        console.log(`Expected HCO₃⁻: ${expectedHco3Display}`);
         console.log(`Result: ${compensationAnalysis}`);
         console.log("--- End of Analysis ---");
     });
