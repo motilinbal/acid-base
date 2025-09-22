@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Acid-Base Calculator</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <div class="container">
+        <header>
+            <h1>Acid-Base Calculator</h1>
+        </header>
+
+        <main>
+            <form id="calculator-form">
+                <div class="input-group required">
+                    <label for="ph">pH</label>
+                    <input type="number" id="ph" name="ph" step="0.01" placeholder="7.35 - 7.45" required>
+                </div>
+
+                <div class="input-group required">
+                    <label for="pco2">pCO₂</label>
+                    <input type="number" id="pco2" name="pco2" step="0.1" placeholder="35 - 45 mmHg" required>
+                </div>
+
+                <div class="input-group required">
+                    <label for="hco3">HCO₃⁻</label>
+                    <input type="number" id="hco3" name="hco3" step="0.1" placeholder="22 - 26 mEq/L" required>
+                </div>
+
+                <hr class="separator">
+
+                <div class="input-group">
+                    <label for="na">Sodium (Na⁺)</label>
+                    <input type="number" id="na" name="na" step="0.1" placeholder="135 - 145 mEq/L">
+                </div>
+
+                <div class="input-group">
+                    <label for="k">Potassium (K⁺)</label>
+                    <input type="number" id="k" name="k" step="0.1" placeholder="3.5 - 5.0 mEq/L">
+                </div>
+
+                <div class="input-group">
+                    <label for="cl">Chloride (Cl⁻)</label>
+                    <input type="number" id="cl" name="cl" step="0.1" placeholder="96 - 106 mEq/L">
+                </div>
+
+                <div class="input-group">
+                    <label for="albumin">Albumin</label>
+                    <input type="number" id="albumin" name="albumin" step="0.1" placeholder="3.5 - 5.0 g/dL">
+                </div>
+
+                <div class="input-group">
+                    <label for="phosphorous">Phosphorous</label>
+                    <input type="number" id="phosphorous" name="phosphorous" step="0.1" placeholder="2.5 - 4.5 mg/dL">
+                </div>
+
+                <div class="input-group">
+                    <label for="bun">BUN</label>
+                    <input type="number" id="bun" name="bun" step="1" placeholder="7 - 20 mg/dL">
+                </div>
+
+                <div class="input-group">
+                    <label for="glucose">Glucose</label>
+                    <input type="number" id="glucose" name="glucose" step="1" placeholder="70 - 100 mg/dL">
+                </div>
+
+                <div class="input-group">
+                    <label for="ethanol">Ethanol</label>
+                    <input type="number" id="ethanol" name="ethanol" step="1" placeholder="mg/dL">
+                </div>
+                
+                <button type="submit">Calculate</button>
+            </form>
+            
+            <div id="results">
+                </div>
+        </main>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
