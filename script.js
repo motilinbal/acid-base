@@ -142,7 +142,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!isNaN(na) && !isNaN(bun) && !isNaN(glucose)) {
                 const calculatedOsmolality = (2 * na) + (bun / 2.8) + (glucose / 18) + (ethanol / 3.7);
                 calculatedOsmolalityDisplay = `${calculatedOsmolality.toFixed(1)} mOsm/kg`;
-                osmolarGapNote = `Compare to measured osmolality. A gap > 10 may suggest unmeasured osmoles (toxic alcohols, lactic acidosis, ketoacidosis, CKD, sickle cell syndrome)`;
+                osmolarGapNote = `Compare to measured osmolality. A gap > 10 may suggest unmeasured osmoles (methanol, ethylene glycol, isopropanol)`;
             } else {
                 calculatedOsmolalityDisplay = 'Na, BUN, or Glucose not provided';
             }
