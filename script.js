@@ -195,7 +195,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (calculatedOsmolalityDisplay !== 'N/A' && !calculatedOsmolalityDisplay.includes('not provided')) {
                  osmolItems.push({ label: 'Calculated Osmolality', value: calculatedOsmolalityDisplay });
             }
-            if (osmolarGapNote) osmolItems.push({ label: 'Note', value: osmolarGapNote });
+            if (osmolarGapNote) osmolItems.push({ label: 'Note', value: osmolarGapNote, fullWidth: true});
              if (osmolItems.length > 0) {
                 html += createCard('Osmolar Gap Analysis', osmolItems);
             }
